@@ -116,7 +116,7 @@ class VortexDesktop:
     def _poll_events(self):
         while not self.events.empty():
             line = self.events.get()
-            if line == "__PROCESS_ENDED__":
+            if line.startswith("UPDATE_AVAILABLE:"):\n                parts = line.split(":", 2)\n                tag = parts[1] if len(parts) > 1 else "latest"\n                url = parts[2] if len(parts) > 2 else ""\n                messagebox.showinfo("VORTEX updates", "Latest GitHub release: " + tag + ("\\n" + url if url else ""))\n                continue\n            if line.startswith("UPDATE_ERROR:"):\n                messagebox.showwarning("VORTEX updates", "Could not check releases: " + line.partition(":")[2])\n                continue\n            if line == "__PROCESS_ENDED__":
                 self.status.set("PROTECTION OFFLINE")
                 self.status_label.config(text=self.status.get(), fg="#ffbd69")
                 self.process = None
