@@ -3,7 +3,7 @@ import pandas as pd
 from pathlib import Path
 from vortex.scanner import scan_path, scan_upload
 from vortex.storage import initialize_db, save_scan, get_history, get_quarantine
-from vortex.quarantine import restore_file
+from vortex.quarantine import quarantine_file, restore_file
 from vortex.monitor import start_monitor, stop_monitor, monitor_status
 
 st.set_page_config(page_title="VORTEX | AI Antivirus", page_icon="🛡️", layout="wide")
@@ -48,6 +48,15 @@ elif page == "Scan files":
     results = st.session_state.get("scan_results", [])
     if results:
         st.dataframe(pd.DataFrame(results), use_container_width=True, hide_index=True)
+        candidates = [item for item in results if item.get("path") and item.get("risk_score", 0) >= 25]
+        if candidates:
+            selected = st.selectbox("Select a suspicious file to quarantine", candidates, format_func=lambda item: item["path"])
+            if st.button("Move selected file to quarantine"):
+                try:
+                    quarantine_file(selected["path"])
+                    st.success("File moved to the local quarantine vault.")
+                except Exception as exc:
+                    st.error(str(exc))
     if st.session_state.get("last_result"):
         st.json(st.session_state["last_result"])
 elif page == "Quarantine":
