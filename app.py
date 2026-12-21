@@ -5,6 +5,7 @@ from vortex.scanner import scan_path, scan_upload
 from vortex.storage import initialize_db, save_scan, get_history, get_quarantine
 from vortex.quarantine import quarantine_file, restore_file
 from vortex.monitor import start_monitor, stop_monitor, monitor_status
+from vortex.ml import MODEL_PATH
 
 st.set_page_config(page_title="VORTEX | AI Antivirus", page_icon="🛡️", layout="wide")
 initialize_db()
@@ -23,13 +24,16 @@ quarantined = get_quarantine()
 
 if page == "Overview":
     st.subheader("Security overview")
-    a,b,c = st.columns(3)
+    a,b,c,d = st.columns(4)
     a.metric("Recorded scans", len(history))
     b.metric("Quarantined files", len(quarantined))
     c.metric("Live monitor", "Running" if monitor_status()["running"] else "Stopped")
+    d.metric("ML model", "Loaded" if MODEL_PATH.is_file() else "Not trained")
     st.info("A clean result is not proof that a file is safe.")
     st.markdown("### Protection layers")
-    st.write("SHA-256 fingerprinting · EICAR test signature · Explainable heuristics · Quarantine and recovery")
+    st.write("SHA-256 fingerprinting · EICAR test signature · YARA rules · Optional trained ML model · Quarantine and recovery")
+    if not MODEL_PATH.is_file():
+        st.warning("The ML classifier is not trained yet. Follow the README training instructions with a validated labelled dataset. Current scans use signature and heuristic indicators.")
 elif page == "Scan files":
     st.subheader("File scanner")
     uploaded = st.file_uploader("Upload a file for analysis")
