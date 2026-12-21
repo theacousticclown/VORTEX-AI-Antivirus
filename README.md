@@ -75,3 +75,18 @@ Create a Streamlit Community Cloud app from this repository and set the main fil
 ## Detection limitations
 
 VORTEX is an educational prototype, not a certified antivirus product. Heuristics can produce false positives and false negatives. ML quality depends on the provenance, representativeness, and validation of the training data. The Windows agent monitors selected directories only and does not provide kernel-level prevention, process blocking, network inspection, exploit protection, or automatic signature updates. Keep Microsoft Defender or another reputable endpoint protection product enabled.
+
+## Windows desktop security control centre
+
+Launch the desktop control centre from the repository root after installing requirements:
+
+    .venv\Scripts\Activate.ps1
+    python desktop_app.py
+
+The desktop interface can start and stop the local directory monitor, choose a folder, display detections, and optionally enable automatic quarantine after a confirmation prompt. The update checker reads the latest GitHub Release metadata; it does not download or install updates automatically. Create a GitHub Release to publish a version for the checker to find.
+
+You can also launch it with:
+
+    .\scripts\start_vortex_desktop.ps1
+
+Desktop notifications are best-effort Windows message alerts. The desktop control centre and background agent run on the local Windows machine; they are not hosted by Streamlit. The monitor remains limited to the selected directory and does not provide kernel-level or system-wide protection.
