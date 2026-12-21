@@ -29,7 +29,7 @@ if page == "Overview":
     c.metric("Live monitor", "Running" if monitor_status()["running"] else "Stopped")
     st.info("A clean result is not proof that a file is safe.")
     st.markdown("### Protection layers")
-    st.write("SHA-256 fingerprinting · Optional YARA-ready signature layer · Explainable heuristics · Quarantine and recovery")
+    st.write("SHA-256 fingerprinting · EICAR test signature · Explainable heuristics · Quarantine and recovery")
 elif page == "Scan files":
     st.subheader("File scanner")
     uploaded = st.file_uploader("Upload a file for analysis")
