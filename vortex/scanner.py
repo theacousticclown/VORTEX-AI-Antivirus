@@ -1,11 +1,14 @@
 import hashlib
 import math
+from functools import lru_cache
 from pathlib import Path
 from datetime import datetime
+from vortex.ml import predict_malware
 
 DANGEROUS_EXTENSIONS = {".scr", ".pif", ".com", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".hta", ".bat", ".cmd", ".ps1", ".jar"}
 DOUBLE_EXTENSIONS = {".pdf.exe", ".doc.exe", ".docx.exe", ".jpg.exe", ".png.exe", ".txt.exe"}
-EICAR = b"X5O!P%@AP[4\\\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"
+EICAR = b"X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"
+RULES_DIR = Path(__file__).resolve().parent.parent / "rules"
 
 def sha256_bytes(data):
     return hashlib.sha256(data).hexdigest()
@@ -16,6 +19,15 @@ def entropy(data):
     counts = [data.count(bytes([value])) for value in range(256)]
     total = len(data)
     return -sum((count / total) * math.log2(count / total) for count in counts if count)
+
+@lru_cache(maxsize=1)
+def load_yara_rules():
+    try:
+        import yara
+        rule_files = {path.stem: str(path) for path in RULES_DIR.glob("*.yar")}
+        return yara.compile(filepaths=rule_files) if rule_files else None
+    except (ImportError, Exception):
+        return None
 
 def analyze_bytes(data, filename):
     name = Path(filename).name
@@ -38,9 +50,27 @@ def analyze_bytes(data, filename):
     if data[:2] == b"MZ":
         score += 10
         reasons.append("Windows PE executable format")
+    rules = load_yara_rules()
+    yara_matches = []
+    if rules:
+        try:
+            yara_matches = [match.rule for match in rules.match(data=data)]
+            if yara_matches:
+                score += 55
+                reasons.append("YARA rules matched: " + ", ".join(yara_matches))
+        except Exception:
+            reasons.append("YARA scan could not complete")
+    model_result = None
+    try:
+        model_result = predict_malware(data, name)
+        if model_result:
+            score = max(score, round(model_result["probability"] * 100))
+            reasons.append("Trained ML probability: " + str(round(model_result["probability"] * 100, 1)) + "%")
+    except Exception:
+        reasons.append("ML model inference unavailable")
     score = min(score, 100)
     severity = "Critical" if score >= 80 else "High" if score >= 55 else "Medium" if score >= 25 else "Low"
-    return {"filename": name, "sha256": digest, "size_bytes": len(data), "risk_score": score, "severity": severity, "status": "Suspicious" if score >= 25 else "No known indicators", "reasons": "; ".join(reasons) if reasons else "No configured indicators matched", "scanned_at": datetime.utcnow().isoformat(timespec="seconds") + "Z"}
+    return {"filename": name, "sha256": digest, "size_bytes": len(data), "risk_score": score, "severity": severity, "status": "Suspicious" if score >= 25 else "No known indicators", "reasons": "; ".join(reasons) if reasons else "No configured indicators matched", "yara_matches": yara_matches, "ml_prediction": model_result, "scanned_at": datetime.utcnow().isoformat(timespec="seconds") + "Z"}
 
 def scan_upload(data, filename):
     return analyze_bytes(data, filename)
